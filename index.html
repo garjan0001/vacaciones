@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Cuenta atrás Vacaciones PRO</title>
   <style>
     body {
@@ -14,12 +15,14 @@
     }
 
     .overlay {
-      background: rgba(0,0,0,0.5);
+      background: rgba(0, 0, 0, 0.5);
       min-height: 100vh;
       padding-top: 10vh;
+      padding-left: 16px;
+      padding-right: 16px;
     }
 
-    h1 { font-size: 3em; }
+    h1 { font-size: 3em; margin-top: 0; }
 
     #contador, #laborables {
       font-size: 2em;
@@ -28,8 +31,9 @@
 
     .barra {
       width: 80%;
+      max-width: 700px;
       height: 25px;
-      background: rgba(255,255,255,0.3);
+      background: rgba(255, 255, 255, 0.3);
       margin: 20px auto;
       border-radius: 20px;
       overflow: hidden;
@@ -39,9 +43,15 @@
       height: 100%;
       width: 0%;
       background: limegreen;
+      transition: width 0.4s ease;
     }
 
-    #frase { margin-top: 20px; }
+    #frase {
+      margin-top: 20px;
+      font-size: 1.3em;
+      font-weight: bold;
+    }
+
     .emoji { font-size: 4em; margin-top: 20px; }
 
     button {
@@ -49,6 +59,7 @@
       padding: 10px 20px;
       border: none;
       border-radius: 10px;
+      font-size: 1em;
       cursor: pointer;
     }
 
@@ -57,6 +68,7 @@
       width: 10px;
       height: 10px;
       top: -10px;
+      pointer-events: none;
       animation: caer 3s linear infinite;
     }
 
@@ -83,24 +95,75 @@
 </div>
 
 <script>
-  let fechaVacaciones = localStorage.getItem("fechaVacaciones") || "2026-08-01";
-  const inicio = new Date("2026-01-01");
+  let fechaVacaciones = localStorage.getItem("fechaVacaciones") || "2027-08-01";
+  const inicio = new Date("2026-01-01T00:00:00");
+  let confetiLanzado = false;
 
-  const frases = [
-    "Ánimo, ya queda menos 💪",
-    "Modo supervivencia activado 😅",
-    "Esto ya está hecho 😎",
-    "Pensando en la playa 🏖️",
-    "No mires el calendario... o sí 😏"
+  // Frases organizadas por días restantes (de más lejos a más cerca)
+  const tramos = [
+    {
+      maxDias: Infinity,
+      emoji: "😭",
+      frases: [
+        "Queda tanto que casi sale canas el calendario 😭",
+        "Modo supervivencia: café en vena y paciencia infinita ☕",
+        "¿Seguro que existen las vacaciones o es un mito urbano? 🤔"
+      ]
+    },
+    {
+      maxDias: 60,
+      emoji: "😐",
+      frases: [
+        "Ya se empieza a ver luz al final del túnel... muy chiquitita, pero ahí está 😐",
+        "Menos de dos meses: ya puedes empezar a soñar despierto sin disimular 😶‍🌫️",
+        "Sobreviviendo semana a semana como un campeon/a 💪"
+      ]
+    },
+    {
+      maxDias: 30,
+      emoji: "😎",
+      frases: [
+        "¡Menos de un mes! Ya huele a crema solar y cero alarmas 😎",
+        "La cuenta atrás ya se toma en serio. ¡Ánimo en la recta previa! 🚀",
+        "Empieza la fase de mirar vuelos y chanclas sin culpa 🩴"
+      ]
+    },
+    {
+      maxDias: 7,
+      emoji: "🔥",
+      frases: [
+        "¡Última semana! Cualquier correo largo ahora parece un ataque personal 🔥",
+        "A un paso de desconectar: el cerebro ya está en modo avión ✈️",
+        "¡Ya casi está! Aguanta un poquito más que la siesta está cerca 😴"
+      ]
+    },
+    {
+      maxDias: 2,
+      emoji: "🏖️",
+      frases: [
+        "¡Esto ya es cuestión de horas! Prepara la maleta y las ganas de desconectar 🏖️",
+        "¡A un suspiro de las vacaciones! Sonrisa de oreja a oreja activada 😁",
+        "¡Ya casi estás ahí! Que no te quiten la alegría ni en broma 🎉"
+      ]
+    }
   ];
 
-  function contarLaborables(inicio, fin) {
-    let count = 0;
-    let fecha = new Date(inicio);
+  function obtenerTramo(dias) {
+    if (dias >= 60) return { id: "lejos", ...tramos[0] };
+    if (dias >= 30) return { id: "60", ...tramos[1] };
+    if (dias >= 7)  return { id: "30", ...tramos[2] };
+    if (dias >= 2)  return { id: "7",  ...tramos[3] };
+    return { id: "2", ...tramos[4] };
+  }
 
-    while (fecha <= fin) {
+  function contarLaborables(inicioFecha, finFecha) {
+    let count = 0;
+    let fecha = new Date(inicioFecha.getFullYear(), inicioFecha.getMonth(), inicioFecha.getDate());
+    const finDia = new Date(finFecha.getFullYear(), finFecha.getMonth(), finFecha.getDate());
+
+    while (fecha <= finDia) {
       const dia = fecha.getDay();
-      if (dia !== 0 && dia !== 6) count++; // lunes-viernes
+      if (dia !== 0 && dia !== 6) count++;
       fecha.setDate(fecha.getDate() + 1);
     }
 
@@ -109,14 +172,25 @@
 
   function actualizar() {
     const ahora = new Date();
-    const fin = new Date(fechaVacaciones);
+    const fin = new Date(fechaVacaciones + "T00:00:00");
+
+    if (isNaN(fin.getTime())) {
+      document.getElementById("contador").innerHTML = "Fecha no válida";
+      return;
+    }
 
     const diff = fin - ahora;
 
     if (diff <= 0) {
       document.getElementById("contador").innerHTML = "🎉 VACACIONES 🎉";
       document.getElementById("laborables").innerHTML = "¡A disfrutar!";
-      lanzarConfeti();
+      document.getElementById("progreso").style.width = "100%";
+      document.getElementById("emoji").innerText = "🥳";
+      document.getElementById("frase").innerText = "¡Por fin llegó el día! Cero prisas y máxima diversión 🍹";
+      if (!confetiLanzado) {
+        lanzarConfeti();
+        confetiLanzado = true;
+      }
       return;
     }
 
@@ -132,25 +206,36 @@
     document.getElementById("laborables").innerHTML =
       `📅 Días laborables restantes: ${laborables}`;
 
-    const porcentaje = ((ahora - inicio) / (fin - inicio)) * 100;
+    const totalDuracion = fin - inicio;
+    let porcentaje = 0;
+    if (totalDuracion > 0) {
+      porcentaje = ((ahora - inicio) / totalDuracion) * 100;
+      porcentaje = Math.max(0, Math.min(100, porcentaje));
+    }
     document.getElementById("progreso").style.width = porcentaje + "%";
 
-    let emoji = "😭";
-    if (dias < 60) emoji = "😐";
-    if (dias < 30) emoji = "😎";
-    if (dias < 7) emoji = "🔥";
-    if (dias < 2) emoji = "🏖️";
+    const tramoActual = obtenerTramo(dias);
+    document.getElementById("emoji").innerText = tramoActual.emoji;
 
-    document.getElementById("emoji").innerText = emoji;
-
-    document.getElementById("frase").innerText = frases[Math.floor(Math.random() * frases.length)];
+    // Elegimos una frase del tramo según el día del año para que cambie cada día, no cada segundo
+    const inicioAno = new Date(ahora.getFullYear(), 0, 0);
+    const diaDelAno = Math.floor((ahora - inicioAno) / (1000 * 60 * 60 * 24));
+    const indiceFrase = diaDelAno % tramoActual.frases.length;
+    document.getElementById("frase").innerText = tramoActual.frases[indiceFrase];
   }
 
   function cambiarFecha() {
     const nueva = prompt("Introduce fecha (YYYY-MM-DD):", fechaVacaciones);
     if (nueva) {
-      fechaVacaciones = nueva;
-      localStorage.setItem("fechaVacaciones", nueva);
+      const test = new Date(nueva + "T00:00:00");
+      if (!isNaN(test.getTime())) {
+        fechaVacaciones = nueva;
+        localStorage.setItem("fechaVacaciones", nueva);
+        confetiLanzado = false;
+        actualizar();
+      } else {
+        alert("Formato de fecha no válido. Usa YYYY-MM-DD, por ejemplo: 2027-07-15");
+      }
     }
   }
 
@@ -159,7 +244,7 @@
       const div = document.createElement("div");
       div.classList.add("confeti");
       div.style.left = Math.random() * 100 + "vw";
-      div.style.background = `hsl(${Math.random()*360},100%,50%)`;
+      div.style.background = `hsl(${Math.random() * 360}, 100%, 50%)`;
       div.style.animationDuration = (Math.random() * 3 + 2) + "s";
       document.body.appendChild(div);
     }
